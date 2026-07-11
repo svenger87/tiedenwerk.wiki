@@ -67,8 +67,6 @@ The Settings page shows **Last sync**. Click **Sync now** to trigger an immediat
 
 If you have a single shared family calendar but want events auto-assigned to people based on title patterns, use mapping rules:
 
-> TODO: screenshot of /settings/google mapping rules
-
 | Match type | Example | What it matches |
 |---|---|---|
 | `contains` | `Emma` | Any event title containing "Emma" (case-sensitive substring) |
@@ -86,7 +84,7 @@ Enable the **Automatic synchronization** toggle to have the cron container poll 
 
 Settings → Google Calendar → **Disconnect**. Local synced events stay in the database; they just stop being refreshed. To remove the synced events too, delete the calendar rows in `/settings/google` first.
 
-The OAuth tokens stored in `settings.value` are deleted on disconnect.
+The OAuth tokens — stored server-side only in `integration_secrets`, not the anon-readable `settings` table (see [Security-and-Threat-Model](Security-and-Threat-Model#integration-credentials)) — are deleted on disconnect.
 
 ## Troubleshooting
 
@@ -96,8 +94,9 @@ The OAuth tokens stored in `settings.value` are deleted on disconnect.
 | **No calendars listed** after connect | API not enabled in Cloud Console; or your account has zero calendars |
 | **`/api/google/callback` 500 error** | `GOOGLE_REDIRECT_URI` env var doesn't match the one in Cloud Console |
 | **Auto-sync stops after 6 months** | Google's refresh tokens expire if unused. Click **Sync now** once to refresh, or revoke + reconnect |
+| **"Reconnect" banner appears, sync stopped** | Google rejected the stored authorization (`invalid_grant` — consent revoked, password changed, or the refresh token expired from long disuse). Click **Reconnect** in Settings → Google Calendar to re-authorize; the banner clears automatically on the next successful sync. |
 
 ## Related
 
-- [Database-Schema](Database-Schema) — `calendars` and `events` tables
-- [Notifications](Notifications) — event-based reminders (planned, not shipped in v1.0)
+- [Architecture](Architecture#database-schema) — `calendars` and `events` tables
+- [Notifications](Notifications) — event-based calendar reminders

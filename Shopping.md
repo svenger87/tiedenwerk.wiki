@@ -49,9 +49,10 @@ If you've **already installed the main Kinboard PWA** and want the shopping one 
 | Manifest | `/manifest.json` | `/manifest-shopping.json` |
 | Icon | Kinboard logo | Shopping logo |
 | Scope | Whole app | Just the shopping page |
-| Push notifications | Yes (all types) | Yes (shopping notifications still work) |
+| Theme color | Per monthly theme | Green (`#22c55e`) |
+| Push notifications | All types | All types (same origin = same permission) |
 | Offline shopping | Yes | Yes |
-| Best for | Daily-driver phone, kitchen kiosk | "I just want the shopping list on my phone" |
+| Best for | Daily-driver phone, kitchen kiosk, kids | "I just want the shopping list on my phone" |
 
 Both can be installed on the same device.
 
@@ -90,30 +91,22 @@ Items are grouped by category for supermarket-aisle order. The default categorie
 
 Auto-categorization uses a German keyword list (~2000 entries) — works great in German, partial in English. To override an item's category, tap the item, change category in the dropdown.
 
-[Localized labels](Themes) in EN + DE.
+[Localized labels](Themes) in EN/DE/FR.
 
 ## Item lifecycle
 
 ```
-[+ Add]  →  unchecked  →  ☑ checked  →  (auto-removed after N hours)
+[+ Add]  →  unchecked  →  ☑ checked  →  stays until manually cleared
 ```
 
 - Newly added items appear at the top of their category
 - Tap the checkbox to mark as bought (item moves to the bottom, struck through)
-- Checked items auto-remove after **24 hours** (configurable per family — coming v1.1)
-- Manually clear all checked at any time via the "Clear checked" button
+- Checked items don't disappear on their own — there's no auto-remove timer. Clear them via the "Clear checked" button whenever you're ready; the "Hide checked" toggle in the header lets you hide them from view in the meantime without deleting anything
+- Deleting a single item (checked or not) shows an "Undo" toast that restores it exactly as it was
 
 ## Bring! sync (optional, off by default)
 
-You don't need Bring at all — the built-in shopping list is fully featured on its own. Connect Bring only if your family already uses Bring as their phone shopping app and you want a single list that works in both places.
-
-If you've connected [Bring!](Bring), items sync two-way every 2 minutes:
-
-- Add in Kinboard → appears in Bring! on family members' phones
-- Add in Bring! on a phone → appears in Kinboard
-- Check off in either → marks bought in both
-
-The sync indicator in the page header shows last-sync time + status. Tap to force-sync.
+You don't need Bring at all — the built-in shopping list works fully on its own. Connect it only if your family already uses [Bring!](Bring) as their phone shopping app; the two-way sync mechanics live on that page. The sync indicator in the page header shows last-sync time + status — tap to force-sync.
 
 ## Quick-add chips
 
@@ -122,8 +115,6 @@ Below the input field, the most-frequently-added items show as one-tap chips. Th
 - **First 30 days**: shows a default chip set (milk, bread, butter, eggs, ...)
 - **After 30 days**: shows your top 12 by add-frequency
 - Per-family — kids' shopping habits influence the chips alongside adults'
-
-> TODO: screenshot of the quick-add chips row
 
 ## Item catalog memory
 

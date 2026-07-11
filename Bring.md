@@ -29,15 +29,13 @@ Two-way sync between Kinboard's shopping list and the [Bring!](https://www.getbr
 3. Enter your Bring! email + password
 4. **Sign in**
 
-Credentials are stored encrypted in `settings.value` (`bring_settings`). Only the server side decrypts them when posting to the Bring! API.
+The access and refresh tokens are stored server-side only, in the `integration_secrets` table (key `bring_settings`) — never sent to the browser; only the server reads them when posting to the Bring! API. Non-secret profile fields (account email, name, default list) remain in the regular `settings` table. See [Security-and-Threat-Model → Integration credentials](Security-and-Threat-Model#integration-credentials).
 
 <img src="images/settings-bring.png" alt="Settings — Bring!: connection form and shared list selector" width="420"/>
 
 ### 2. Pick the active list
 
 After connect, the dropdown shows all your Bring! lists. Pick one — that becomes Kinboard's primary shopping list.
-
-> TODO: screenshot of /settings/bring with list selector
 
 ### 3. Tweak sync settings
 
@@ -66,7 +64,7 @@ Settings → Bring! → **Disconnect**. Local shopping list stays; just stops sy
 
 | Symptom | Likely cause |
 |---|---|
-| **Login failed** | Bring! sometimes rate-limits credential checks; wait 5 min |
+| **Login failed** | Bring! sometimes rate-limits credential checks; wait 5 min. Still rejected after several correct attempts? Sign out and back in via the Bring! mobile app to confirm the credentials work, then retry |
 | **Sync runs but new items don't appear** | The active list ID is stale (you deleted it in Bring!). Re-pick the list. |
 | **Categories show in German when I switched to English** | The category names from Bring! are German because that's what Bring! sent. Disable **Sync categories** to use Kinboard's localized auto-detection. |
 | **Kinboard's quantity (`2 × Apples`) shows as `2x Apples` in Bring!** | Bring's freeform `specification` field doesn't have a separate quantity. Kinboard packs `quantity + unit + name` into the name on push. |

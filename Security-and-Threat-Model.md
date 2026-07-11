@@ -11,7 +11,9 @@ Identity is a 2-tuple:
 
 There are **no user accounts**. There is **no password protection on data access by default** beyond the join code. There is an optional 4-digit PIN gate on the `/settings/*` area (see "Settings PIN" below).
 
-Every database row is gated by a [Row-Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security) policy that checks `family_id` against a header derived from the join code. The Supabase service-role key bypasses RLS and is held only by the Next.js server process — never exposed to the browser.
+**Row-Level Security is disabled on all family-scoped tables in the canonical schema.** Earlier versions shipped RLS policies keyed on `family_id`, but the application never reliably set the Postgres GUC they depended on, so the policies blocked legitimate writes more than they protected data — production has run with RLS off since shortly after launch (`webapp/docker/migration_disable_rls.sql`). **The device-cookie + join-code model described above is the actual, load-bearing security boundary** — it's enforced entirely in application code (every API route filters by `family_id`), not by Postgres. Anyone who can reach the API with a valid join code (or a `family_id`, which isn't itself a secret — it's visible in the client bundle and `localStorage`) can read and write that family's data; there is no database-level backstop if a route ever forgot to filter. See [Architecture → Row-Level Security](Architecture#row-level-security-disabled-and-why) for the technical detail.
+
+The one place Kinboard does enforce a real database-level boundary is secrets: the Supabase service-role key bypasses everything and is held only by the Next.js server process, never exposed to the browser, and integration credentials get their own locked-down table — see [Integration credentials](#integration-credentials) below.
 
 ## What this is good for
 
@@ -22,14 +24,14 @@ Every database row is gated by a [Row-Level Security](https://supabase.com/docs/
 ## What this is NOT good for
 
 - **Public internet exposure without a wrapping auth layer.** The join code is 6 alphanumeric characters (~30 bits of entropy). Brute force is possible. Don't expose `/join` publicly without something like Authelia, Authentik, Cloudflare Access, or Traefik forward-auth in front.
-- **Untrusted users on the same family.** Anyone with the code can read every event, todo, recipe, photo URL, OAuth token, and device fingerprint of every other device in the family. The model assumes "everyone in the family has the same trust level."
+- **Untrusted users on the same family.** Anyone with the code can read every event, todo, recipe, photo URL, and device fingerprint of every other device in the family. The model assumes "everyone in the family has the same trust level."
 - **Compliance scenarios.** No audit logs, no role-based access, no per-resource ACL. Don't use Kinboard for anything that needs HIPAA, GDPR-data-controller distinction, or similar.
 
 ## Sensitive data Kinboard handles
 
 If something goes wrong, these categories are at risk:
 
-- **OAuth refresh tokens** for Google Calendar (in `settings.value` JSONB, AES-encrypted at rest by Postgres only if you enable disk encryption — Kinboard itself does not encrypt the column)
+- **OAuth refresh tokens** for Google Calendar (in `integration_secrets`, encrypted at rest by Postgres only if you enable disk encryption — Kinboard itself does not encrypt the column, but the table is locked down from anon/authenticated reads; see [Integration credentials](#integration-credentials))
 - **Long-lived access tokens** for Home Assistant
 - **API keys** for Immich, OpenWeatherMap, Bring! account credentials
 - **VAPID push notification keys** at host level (in `webapp/docker/.env`)
@@ -52,7 +54,7 @@ For the typical home deployment:
 
 - **Disable signup if you self-host Supabase Auth.** Kinboard doesn't actually use GoTrue auth flows for the family identity model, so leaving signup off avoids accidental account creation. Set `GOTRUE_DISABLE_SIGNUP=true` in `webapp/docker/.env`.
 - **Limit the Postgres port to localhost.** The default `docker-compose.yml` exposes 5432 to the host network so you can `psql` for ops. If you don't need that, change `"5432:5432"` to `"127.0.0.1:5432:5432"`.
-- **Rotate the family join code occasionally.** Currently no UI for this — direct DB update needed (`UPDATE families SET join_code=... WHERE id=...`).
+- **Rotate the family join code occasionally.** Settings → the join-code card has a "Rotate" action, plus an opt-in expiry (never / 1 hour / 24 hours / 7 days) — expired codes are rejected at join time.
 
 ### Nice-to-have
 
@@ -61,9 +63,35 @@ For the typical home deployment:
 
 ## The Settings PIN
 
-Settings → **Settings PIN** sets a 4-digit code that's required to enter `/settings/*`. The PIN itself is stored as plaintext in the `settings.value` JSONB (under the `settings_pin` key) — it's a "keep curious kids out" feature, not a real auth boundary.
+Settings → **Settings PIN** sets a 4-digit code that's required to enter `/settings/*`. It's a "keep curious kids out" feature, not a real auth boundary — there's no per-user identity behind it, just a shared 4-digit code for the whole family.
+
+As of v1.4.0, the PIN is checked and stored **server-side**: the value lives in `integration_secrets` (not the anon-readable `settings` table) and verification happens in `/api/pin`, rate-limited to 5 failed attempts per minute per family. Before v1.4.0 the PIN was compared client-side against a plaintext value any device on the network could read via PostgREST — that's fixed now; existing PINs migrated automatically on upgrade.
 
 Once set, the PIN persists for the browser session via `sessionStorage`. Closing the tab requires re-entry; navigating between settings sub-pages does not.
+
+## Integration credentials
+
+OAuth tokens (Google, Home Assistant) and API keys (Immich, Unsplash, Bring!) live in `public.integration_secrets`, a table with `anon`/`authenticated` database privileges revoked and excluded from the Realtime publication — only the server's service-role client can read it. Before v1.4.0 these lived in the same `settings` table as everything else, which is anon-readable by design (so the dashboard can live-sync); that meant any device on the network could read another family member's Google refresh token or Home Assistant long-lived token via PostgREST. Settings pages now read a merged, secret-stripped view to show "connected" status without the browser ever receiving the actual token. Existing installs migrate their previously-exposed credentials into the locked-down table automatically on upgrade — no reconnecting required.
+
+## How device recognition works
+
+Kinboard recognizes a returning device first via a stored device-id (cookie + `localStorage` + IndexedDB + service worker, kept in sync across all four). When that's gone — cleared site data, browser reset, fresh device — the server falls back to a **fingerprint**: a hash derived from the browser/OS environment. The current inputs are `navigator.language`, screen geometry (`width × height × colorDepth`), timezone offset, and `navigator.hardwareConcurrency`. `navigator.userAgent` and `navigator.deviceMemory` are deliberately excluded — both drift with browser updates and would invalidate every existing match the moment Safari or Chrome ships a new minor version. The fingerprint is recomputed on every visit and never stored client-side.
+
+Each device row also keeps a `fingerprint_history TEXT[]` array. Every time recognition matches by the current fingerprint **or** by a fingerprint already present in the history, the current fingerprint is appended if it isn't there yet — the lookup is an `OR` against both columns:
+
+```ts
+.or(`fingerprint.eq.${fp},fingerprint_history.cs.{${fp}}`)
+```
+
+Effect: a device that has presented multiple fingerprints across its lifetime (e.g. one before a browser update, one after) has both stored, so a future wipe that lands the device back at *either* fingerprint still recognizes it. A GIN index on `fingerprint_history` keeps the array-contains lookup fast.
+
+**What this doesn't survive:** a brand-new device, or switching browsers entirely — different storage origin, different fingerprint inputs, nothing to match against. Recovery is always available through the family code: any device still connected to the family can show it (**Settings** → "Family code"). On the unrecognized device, open `/join`, paste the code, name the device, and tap "Join". That links the device going forward — its new fingerprint gets stored in `fingerprint_history`, so subsequent wipes recover automatically without re-entering the code.
+
+The fingerprint is intentionally low-entropy and stable — the opposite of tracking-grade fingerprinting (no canvas hashing, no audio context, no font enumeration, no WebGL renderer strings). It's enough to disambiguate the handful of devices in a household, but not so sensitive that a routine browser update breaks recognition for everyone in the family.
+
+**Privacy notes:** at family scale, fingerprint collisions (e.g. two identical phones with the same language/timezone) are handled, not prevented — both matching rows are returned, and the rejoin card lets the user pick the right one. The fingerprint is also not a tracking identifier: every lookup is scoped `family_id + fingerprint`, never global, so it can't be used to identify a device across families.
+
+Source: `webapp/src/lib/device-id.ts` (fingerprint computation), `webapp/src/hooks/use-supabase-queries.ts` (`useFindDeviceByFingerprint`), `webapp/docker/migration_fingerprint_history.sql` (schema for the history array).
 
 ## Trusted-LAN-but-still-paranoid checklist
 
@@ -77,4 +105,4 @@ Once set, the PIN persists for the browser session via `sessionStorage`. Closing
 
 ## Reporting a vulnerability
 
-Email **security@svenger87.de**. Don't open public issues. Acknowledgement within 7 days, fix targeted within 30 days for high-severity. Full text in [`SECURITY.md`](https://github.com/svenger87/kinboard/blob/main/SECURITY.md).
+Email **security@kinboard.app**. Don't open public issues. Acknowledgement within 7 days, fix targeted within 30 days for high-severity. Full text in [`SECURITY.md`](https://github.com/svenger87/kinboard/blob/main/SECURITY.md).

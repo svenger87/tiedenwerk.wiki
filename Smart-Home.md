@@ -17,7 +17,7 @@ This page covers what those surfaces *do*. For connecting HA, see [Home-Assistan
 
 ### Layout: tabs
 
-The top of the page has a row of room tabs (configured via [Settings → Home Assistant → Rooms](Home-Assistant#room-configuration)):
+The top of the page has a row of room tabs (configured via [Settings → Home Assistant → Rooms](Home-Assistant#4-configure-rooms)):
 
 ```
 [ Living room ]  [ Kitchen ]  [ Bedroom ]  [ Garden ]  [ Other ]
@@ -45,8 +45,10 @@ Inside a room tab: one card per entity. Card type adapts to the entity domain:
 | `vacuum` | Start/stop/dock |
 | `weather` | Conditions + forecast |
 | `person`, `device_tracker` | Avatar + location label |
-| `camera` | MJPEG thumbnail (live tap → fullscreen) |
+| `camera` | MJPEG thumbnail (live tap → fullscreen; also see [Cameras](Cameras) for non-HA cameras) |
 | `sensor`, `binary_sensor` | Read-only with device-class icon |
+
+Unsupported domains render a generic card with the raw state.
 
 State updates are real-time — toggle a light from the kiosk, the actual bulb changes within ~200 ms.
 
@@ -56,21 +58,19 @@ Bottom-right floating button: tap → modal showing every `light` entity in the 
 
 Tap individual lights to toggle, or use the master "all off" / "all on" buttons at the top of the modal.
 
-> TODO: screenshot of the floating lights FAB modal
-
 ### Dashboards (custom card grids)
 
-Beyond rooms, [dashboards](Home-Assistant#dashboards) let you curate a flat grid of cards across rooms. Use cases:
+Beyond rooms, [dashboards](Home-Assistant#3-configure-dashboards) let you curate a flat grid of cards across rooms. Use cases:
 
 - A "morning routine" dashboard with the bedroom light, coffee maker, and weather
 - A "media room" dashboard with TV media player + ambient lights + Roku scenes
 - A "security check" dashboard with all locks + alarm + cameras
 
-Dashboards are the legacy surface (predates rooms in the codebase). The room view is the recommended primary surface; dashboards work but are slated for consolidation in v1.2.
+Dashboards are the legacy surface (predates rooms in the codebase). The room view is the recommended primary surface; dashboards still work and aren't going away, just not the first thing to reach for.
 
 ## Energy
 
-`/energy` is the solar / battery / grid power dashboard. Pulls live data from HA sensors mapped in [Settings → HA → Energy](Home-Assistant#optional-configure-the-energy-dashboard).
+`/energy` is the solar / battery / grid power dashboard. Pulls live data from HA sensors mapped in [Settings → HA → Energy](Home-Assistant#5-optional-configure-the-energy-dashboard).
 
 ### Live energy flow
 
@@ -103,7 +103,7 @@ Below the flow: configurable line charts, one per timeframe:
 | **Energy** | Today / 7d / 30d / 1y | Cumulative kWh delta per source |
 | **Battery state-of-charge** | Last 24 h / 7 d | Battery % over time |
 
-Each chart's series are configurable in [Settings → HA → Energy → Chart configuration](Home-Assistant#optional-configure-the-energy-dashboard) — pick which entities show up, label them, color them.
+Each chart's series are configurable in [Settings → HA → Energy → Chart configuration](Home-Assistant#5-optional-configure-the-energy-dashboard) — pick which entities show up, label them, color them.
 
 ### Daily / weekly / monthly aggregates
 
@@ -115,7 +115,7 @@ Sidebar widgets:
 - **Today's battery throughput**
 - **Cost** (if you've set €/kWh tariffs in settings)
 
-The cost calculation is approximate — uses simple `import × cost - export × feed-in-tariff`. Doesn't model time-of-use tariffs (planned for v1.2).
+The cost calculation is approximate — uses simple `import × cost - export × feed-in-tariff`. Doesn't model time-of-use tariffs.
 
 ### Screensaver integration
 
@@ -131,7 +131,7 @@ If you toggle **Show on screensaver** in the energy settings, the screensaver ov
 
 - **Editing automations / scripts** — Kinboard surfaces them as triggers (tap to run) but doesn't edit them. Edit in HA's UI.
 - **History timeline / logbook** — see HA's UI for that
-- **Energy time-of-use tariffs** — single flat rate per direction. v1.2 wishlist.
+- **Energy time-of-use tariffs** — single flat rate per direction only.
 - **Multi-instance HA** — one HA per family. Multiple HA instances would need per-room-tab sourcing, not implemented.
 
 ## Related

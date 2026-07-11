@@ -8,22 +8,12 @@ Kinboard runs on your hardware, in your house. No cloud account, no telemetry, n
 
 ## Start here
 
-1. **[Quick-start](Quick-start)** — bring up the stack with one Docker command
-2. **[Onboarding](Onboarding)** — create your first family, add devices
-3. **[Self-hosting](Self-hosting)** — deeper deployment guide (Traefik, override files, backups)
+1. **[Quick-start](Quick-start)** — bring up the stack with one Docker command, create your first family, add devices
+2. **[Self-hosting](Self-hosting)** — deeper deployment guide (Traefik, override files, backups)
 
 ## Pick the integrations you actually use
 
-Kinboard's integrations are all opt-in and configured per-family in the in-app `/settings` UI:
-
-| Service | Purpose | Page |
-|---|---|---|
-| Google Calendar | Calendar sync, per-person mapping | [Google-Calendar](Google-Calendar) |
-| Home Assistant | Smart-home entities, energy dashboard, rooms | [Home-Assistant](Home-Assistant) |
-| Immich | Screensaver and gallery photos | [Immich](Immich) |
-| Bring! | Shopping list sync | [Bring](Bring) |
-| OpenWeatherMap | Weather widget + forecast | [OpenWeatherMap](OpenWeatherMap) |
-| Cameras (go2rtc) | Live WebRTC / RTSP / MJPEG streams | [Cameras](Cameras) |
+Kinboard's integrations are all opt-in and configured per-family in the in-app `/settings` UI — see the [README's integrations table](https://github.com/svenger87/kinboard#integrations) for the full list, or jump straight to a page: [Google-Calendar](Google-Calendar), [Home-Assistant](Home-Assistant), [Immich](Immich), [Bring](Bring), [OpenWeatherMap](OpenWeatherMap), [Cameras](Cameras).
 
 ## Kiosk setups
 
@@ -37,13 +27,13 @@ The reference deployment is a wall-mounted touchscreen running in browser kiosk 
 ## Ops
 
 - **[Security-and-Threat-Model](Security-and-Threat-Model)** — what Kinboard expects of your network and what it doesn't
-- **[Database-Schema](Database-Schema)** — tables, RLS policies, migration story
+- **[Architecture](Architecture#database-schema)** — tables, why RLS is off, migration story
 - **[Notifications](Notifications)** — web push setup, server-side cron, quiet hours
-- **[Themes](Themes)** — monthly themes, English + German
+- **[Themes](Themes)** — monthly themes, EN/DE/FR
 - **[Troubleshooting](Troubleshooting)** — common breakages and fixes
 
 ## Status
 
-Kinboard is single-maintainer, MIT-licensed, and supported on best-effort. Bug reports and PRs welcome — see [`CONTRIBUTING.md`](https://github.com/svenger87/kinboard/blob/main/CONTRIBUTING.md). Security issues to **security@svenger87.de** (see [Security-and-Threat-Model](Security-and-Threat-Model)).
+Kinboard is single-maintainer, MIT-licensed, and supported on best-effort. Bug reports and PRs welcome — see [`CONTRIBUTING.md`](https://github.com/svenger87/kinboard/blob/main/CONTRIBUTING.md). Security issues to **security@kinboard.app** (see [Security-and-Threat-Model](Security-and-Threat-Model)).
 
 If Kinboard is useful to your family and you'd like to help keep it healthy: [GitHub Sponsors](https://github.com/sponsors/svenger87) (recurring) or [Buy Me a Coffee](https://buymeacoffee.com/sven.7687) (one-time tip).

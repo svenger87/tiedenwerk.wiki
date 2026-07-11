@@ -2,7 +2,7 @@
 
 Community-maintained list of third-party Kinboard plugins. Plugins extend Kinboard with new pages, settings flows, and dashboard widgets without modifying the core. The plugin model is build-time — installing a third-party plugin means cloning its files into your fork and rebuilding the Docker image.
 
-For the technical contract and step-by-step "how to build a plugin" guide, see [Plugin Architecture](Plugin-Architecture).
+For the technical contract and step-by-step "how to build a plugin" guide, see [Plugin Development](Plugin-Development).
 
 For end-users wondering whether a specific feature is available: search this page first, then check [open issues](https://github.com/svenger87/kinboard/issues) and [discussions](https://github.com/svenger87/kinboard/discussions).
 
@@ -18,7 +18,7 @@ These plugins are part of the official Kinboard build. No installation needed; t
 | **Energy** | Solar, battery, and grid energy dashboard. Reads any Home Assistant energy entities — production, consumption, battery state-of-charge, grid import/export — and renders them as the `/energy` page. | Generic HA energy (any entities you wire up) | v1.0.18 |
 | **Cameras** | Live WebRTC streams from your security cameras on the `/cameras` page. Multi-camera grid layout, optional snapshot fallback. | go2rtc (handles RTSP, MJPEG, HomeKit, ONVIF, USB, etc. as upstream) | v1.0.18 |
 | **Stonks** | Watchlist of stocks, ETFs, crypto, indices, and forex pairs with a per-ticker detail page (TradingView candle charts, 1d→max timeframes) and a rotating dashboard widget. Server-side TTL cache (30s quotes, 5min charts) keeps requests off the rate-limit. | Yahoo Finance (no API key required, covers every asset class) | v1.0.19 |
-| **Pocket Money** | Per-kid virtual pocket-money accounts. Parent-configurable APR (daily accrual + weekly commit), scheduled allowance (weekly / biweekly / every 4 weeks), multi-goal saving queue, kid-proposed withdrawals with parent-approval inbox, and an evolving avatar (5 species × 8 stages) driven by lifetime saved. | None (purely local — no fintech, no external API) | v1.0.20 |
+| **Pocket Money** | Per-kid virtual pocket-money accounts. Parent-configurable APR (daily accrual + daily commit), scheduled allowance (weekly / biweekly / every 4 weeks), multi-goal saving queue, kid-proposed withdrawals with parent-approval inbox, and an evolving avatar (5 species × 8 stages) driven by lifetime saved. | None (purely local — no fintech, no external API) | v1.1.0 |
 
 All five bundled plugins ship in core. They can be enabled or disabled per family at `/settings/plugins` — disabled plugins disappear from the navigation, the dashboard widget grid, and the integrations list, but their data is preserved (no rows are deleted; toggling back on restores the plugin exactly).
 
@@ -30,7 +30,7 @@ Nothing here yet. Kinboard's plugin contract was introduced in v1.0.12 alongside
 
 ### Want to ship a plugin?
 
-1. Read [Plugin Architecture](Plugin-Architecture) to understand the `SurfacePlugin` interface, the predicate-based nav-gating, and the build-time registration model.
+1. Read [Plugin Development](Plugin-Development) to understand the `SurfacePlugin` interface, the predicate-based nav-gating, and the build-time registration model.
 2. Build your plugin in your own fork or a separate repo. Drop the `webapp/src/plugins/<your-plugin-id>/` directory into the layout described in the architecture doc.
 3. Open a PR to **this file** (`docs/wiki/Plugin-Directory.md`) adding your plugin to the table below. Include:
    - Plugin name

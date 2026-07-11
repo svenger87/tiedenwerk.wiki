@@ -175,7 +175,7 @@ Replace `you@example.com` with a real address — Let's Encrypt sends expiry war
 
 Then follow [Wiring kinboard into your existing Traefik](#wiring-kinboard-into-your-existing-traefik) above.
 
-**Firewall (UFW):** open 80/tcp and 443/tcp publicly. Close 3001 and 8100 — Traefik fronts both. If you've followed the [Hardening](#hardening) section's DOCKER-USER chain pattern, mirror the change there too (drop `--ctorigdstport 3001` and `8100`, add `80` and `443`).
+**Firewall (UFW):** open 80/tcp and 443/tcp publicly. Close 3001 and 8100 — Traefik fronts both. If you've applied Docker-level firewall rules per [Security-and-Threat-Model → Recommended hardening](Security-and-Threat-Model#recommended-hardening), mirror the port change there too (drop `3001` and `8100`, add `80` and `443`).
 
 **Verify:**
 
@@ -190,6 +190,30 @@ echo | openssl s_client -connect yourdomain:443 -servername yourdomain 2>/dev/nu
 ```
 
 If the cert hasn't issued after ~30 seconds, check `docker logs traefik` for ACME errors. Most failures are DNS not pointing at the host, port 80 not reachable from the internet, or rate-limit hits if you've been re-issuing during testing (Let's Encrypt caps at 50 certs per registered domain per week).
+
+## Health endpoint
+
+`GET /api/health` is an unauthenticated liveness probe — no family data, just `{ status, version, db }`. It's the one API route that intentionally breaks Kinboard's usual "always return 200, degrade gracefully" convention: a healthcheck needs a real failure signal, so it returns HTTP 503 (`status: "degraded", db: false`) if the database probe fails or times out (3s), and HTTP 200 (`status: "ok", db: true`) otherwise.
+
+The webapp container's `docker-compose.yml` entry wires this in directly:
+
+```yaml
+healthcheck:
+  test: ["CMD", "curl", "-sf", "http://localhost:3000/api/health"]
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 30s
+```
+
+`docker ps` shows `(healthy)` / `(unhealthy)` for the webapp container accordingly — useful for external monitoring (Uptime Kuma, a simple cron+curl script, Diun-adjacent tooling) without needing to poll a real page. Separately, Settings has its own **Diagnostics** section showing network/live-updates/push/integration status for troubleshooting inside the app — that's a different, family-facing check, not powered by this endpoint.
+
+## Backing up your data
+
+Two options, at different levels:
+
+- **Family-level JSON export** — Settings → **Data & backup** → **Download backup**. Downloads everything the app manages for your family (events, todos, shopping, recipes, meal plans, notes, birthdays, schedules, settings) as one JSON file, excluding credentials and device data. Good for a quick "just in case" snapshot before a risky change, or for migrating a family between installs. Not a full restore mechanism by itself — there's no matching "import" flow yet, so treat it as a reference/manual-recovery backup, not a one-click restore.
+- **Full database backup (`pg_dump`)** — see below. This is the complete, restorable backup: every family on the instance, all integration credentials, everything. Use this for real disaster recovery.
 
 ## Backups
 
@@ -373,7 +397,7 @@ docker rm -f kinboard-watchtower
 - Keep `WEBAPP_PORT=3001` (or expose any port you like).
 - No HTTPS — fine inside a trusted network. **Don't expose this to the internet without auth in front.**
 
-> **Trade-off without HTTPS: push notifications and PWA install won't work.** Browsers gate the Service Worker API, Push API, and the install prompt on a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts) (HTTPS, or `http://localhost` from the *same* machine). On a phone visiting `http://192.168.x.x:3001`, registering for push silently fails and "Add to Home Screen" produces a regular shortcut without offline support. Everything else (live sync via Supabase Realtime, all integrations, all UI) keeps working — push + PWA install are the only features lost. If you need them on a LAN-only setup, the easiest paths are: (a) issue a self-signed cert and trust it on every device (rough); (b) use a [Cloudflare Tunnel](#reverse-proxied-via-cloudflare-tunnel) which gives you HTTPS without opening ports; or (c) terminate TLS on the NAS itself with Traefik + a private CA you control. See [Notifications → Requirements](Notifications#requirements) for the full constraint list.
+> **Trade-off without HTTPS: push notifications and PWA install won't work.** Browsers gate the Service Worker API, Push API, and the install prompt on a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts) (HTTPS, or `http://localhost` from the *same* machine). On a phone visiting `http://192.168.x.x:3001`, registering for push silently fails and "Add to Home Screen" produces a regular shortcut without offline support. Everything else (live sync via Supabase Realtime, all integrations, all UI) keeps working — push + PWA install are the only features lost. If you need them on a LAN-only setup, the easiest paths are: (a) issue a self-signed cert and trust it on every device (rough); (b) use a [Cloudflare Tunnel](#reverse-proxied-via-cloudflare-tunnel) which gives you HTTPS without opening ports; or (c) terminate TLS on the NAS itself with Traefik + a private CA you control. See [Notifications → Requirements](Notifications#requirements-read-this-first) for the full constraint list.
 
 ### Behind Traefik with Cloudflare DNS-01
 
@@ -398,8 +422,7 @@ docker rm -f kinboard-watchtower
 
 ## Related
 
-- [Quick-start](Quick-start) — the bring-up
-- [Onboarding](Onboarding) — first family, joining devices
+- [Quick-start](Quick-start) — the bring-up, first family, joining devices
 - [Notifications](Notifications) — VAPID + cron details
-- [Database-Schema](Database-Schema) — what's in Postgres
+- [Architecture](Architecture#database-schema) — what's in Postgres
 - [Troubleshooting](Troubleshooting) — when it breaks
