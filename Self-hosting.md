@@ -332,7 +332,7 @@ Open Tiedenwerk on a device that isn't signed in, choose **Restore from a backup
 
 - **Who can restore.** On a server with no family yet, anyone who can reach it — the same as creating the first family. On a server that already has one, only when `TIEDENWERK_ALLOW_NEW_FAMILIES=true` is set, and then a `.zip` only from a device signed in to this server (so a stranger can't fill its disk with uploads). One restore runs at a time, and a restore that would leave less than 1 GB free on the disk is refused before it starts.
 - **What is checked.** Every file in the archive must be listed in its `tiedenwerk-backup.json` with exactly that size and SHA-256, and the archive must be complete. A download that was cut short, a changed file, a file the list doesn't name or a name pointing outside its folder is refused, and nothing is restored: no family, no files. The archive is a plain, uncompressed `.zip` (photos are already compressed), so Windows Explorer and macOS Finder open it to look inside, but a backup that was unpacked and zipped again is no longer one Tiedenwerk restores — keep the file you downloaded.
-- **Backups from before.** A `.json` backup from an earlier release still restores as it did. Its photos are not in the file: they come from this server's files folder when the family's files are there (a restore on the same server, or on one the old files folder was copied to), otherwise they are left out and the restore says how many.
+- **Backups from before.** A `.json` backup from an earlier release still restores as it did. Its photos are not in the file: they come from this server's files folder when the family's files are there (a restore on the same server, or on one the old files folder was copied to), otherwise they are left out and the restore says how many. Deleting a family deletes its photos and pictures from the server too, so a `.json` backup of a family that has since been deleted restores without them; a `.zip` backup carries its files and restores whole.
 
 ### Behind a reverse proxy
 
@@ -415,6 +415,37 @@ and the archive is not twice the size. Leave the old tree where it is; it is
 what a [rollback](https://github.com/svenger87/tiedenwerk/blob/main/UPGRADING.md#115--one-container-serves-everything) would use.
 
 Files are write-once, so this can be `tar`'d while the stack is up.
+
+**Pictures nothing shows any more.** Each night, after the recycle bin is
+emptied, Tiedenwerk removes a stored picture once no row of any family names it
+(a row in the recycle bin still counts). Not on the night it was let go: a run
+first writes it down, and a later run, at least 20 hours on, removes it if it
+is still unused. A check every quarter of an hour that removes nothing keeps
+that list current, so a picture that comes back into use for a while (an undo,
+say) waits its full day again. Its notes are in
+`storage/files/.file-sweep-state.json`; deleting that file only makes it start
+over, as the next run records again and removes nothing.
+
+It only ever removes files in the folder of a family the database holds
+(`<bucket>/<family id>/`), whatever their age, so pictures left over from
+before this cleanup existed go too. A folder copied in for a family this
+database does not have is never touched.
+
+It removes nothing at all, and logs why, when the database holds no family,
+names no stored file while there are files, or when the server's clock reads
+earlier than its last run or than the newest file (a clock not yet set after a
+reboot). It also refuses a night when more than a quarter of all files would
+go (at least 20, at most 200), or more than half of them; with three files or
+fewer it removes one a night instead. A refusal is logged with the list of
+what it would have removed; after checking that list,
+`FILES_SWEEP_MAX_REMOVALS=<n>@<YYYY-MM-DD>` lets that one night's run remove
+up to `n`. It names the date (the server's date at the 03:30 run) so that a
+value left behind does nothing on any other night; every run logs a warning
+while it is set. Deleting a family is different: its files are removed right
+away, apart from any that another family on the server still shows. If that
+fails, the log names the family's id, and its folders stay until you remove
+them: the nightly cleanup does not touch the folder of a family that no longer
+exists.
 
 Per-family settings live in `public.settings` (JSONB) and come along with the `pg_dump`.
 
